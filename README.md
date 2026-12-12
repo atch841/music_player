@@ -25,7 +25,8 @@
 - /vol_up_all
 - /vol_down_all
 ### download/update musics
-- /download
+- /download: download new songs in the playlist and remove local songs that are no longer in it. Removing is skipped when more than half of the local songs would be removed.
+- /download?force=1: same as /download, but always remove songs that are no longer in the playlist
 ### status
 - /now
 - /log

@@ -1,11 +1,11 @@
-from flask import Flask
+from flask import Flask, request
 from threading import Thread
 import subprocess
 import os
 import time
 import json
 
-from utils import read_log
+from utils import read_log, log
 from download_music import download_music, DOWNLOAD_STATUS, MUSIC_META_VOL, MUSIC_META_NAME
 from config import MSTATUS, MUSIC_META, FIFO_PATH, NOW_PLAYING, VOL_ALL
 from player import Player
@@ -18,7 +18,7 @@ app = Flask(__name__)
 
 
 @app.route("/log")
-def log():
+def show_log():
     return read_log()
 
 @app.route("/play")
@@ -57,7 +57,9 @@ def download():
     if os.path.exists(DOWNLOAD_STATUS) and time.time() - os.path.getmtime(DOWNLOAD_STATUS) < 60*60:
         return 'already downloading'
     else:
-        download_thread = Thread(target=download_music)
+        # /download?force=1 also removes songs when most of them are no longer in the playlist
+        force_remove = request.args.get('force') == '1'
+        download_thread = Thread(target=download_music, kwargs={'force_remove': force_remove})
         download_thread.start()
         return 'start!'
 
