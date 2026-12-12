@@ -48,7 +48,16 @@ class Player:
             if exit_code != -15:
                 global player
                 music_path = self.select_song()
-                player = OMXPlayer(music_path)
+                try_cnt = 0
+                success = False
+                while not success and try_cnt < 5:
+                    try:
+                        player = OMXPlayer(music_path)
+                        success = True
+                    except SystemError:
+                        print('sys err retrying...')
+                        time.sleep(1)
+                        try_cnt +=1
                 player.exitEvent += next_song
 
                 # adjust volume
