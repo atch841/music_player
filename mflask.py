@@ -4,10 +4,12 @@ import subprocess
 import os
 import time
 import json
+import traceback
+from datetime import datetime
 
 from utils import read_log, log
-from download_music import download_music, DOWNLOAD_STATUS, MUSIC_META_VOL, MUSIC_META_NAME
-from config import MSTATUS, MUSIC_META, FIFO_PATH, NOW_PLAYING, VOL_ALL
+from download_music import download_music, is_downloading, DOWNLOAD_STATUS, MUSIC_META_VOL, MUSIC_META_NAME
+from config import MSTATUS, MUSIC_META, FIFO_PATH, NOW_PLAYING, VOL_ALL, AUTO_DOWNLOAD_TIME
 from player import Player
 
 # p = subprocess.Popen(['/bin/sh', 'run_music.sh'])
@@ -54,7 +56,7 @@ def delete():
 
 @app.route('/download')
 def download():
-    if os.path.exists(DOWNLOAD_STATUS) and time.time() - os.path.getmtime(DOWNLOAD_STATUS) < 60*60:
+    if is_downloading():
         return 'already downloading'
     else:
         # /download?force=1 also removes songs when most of them are no longer in the playlist
@@ -163,5 +165,25 @@ def now():
     return name
 
 
+def auto_download():
+    # run /download every day at AUTO_DOWNLOAD_TIME (HH:MM, Pi local time).
+    # Poll the clock instead of sleeping until the target time: the Pi has no RTC,
+    # so its clock can jump when NTP syncs after boot.
+    last_run = None
+    while True:
+        now = datetime.now()
+        if now.strftime('%H:%M') == AUTO_DOWNLOAD_TIME and last_run != now.date():
+            last_run = now.date()
+            log(f'auto download {now:%Y-%m-%d %H:%M}')
+            try:
+                download_music()
+            except Exception:
+                print(traceback.format_exc())
+                log('auto download failed: ' + traceback.format_exc())
+        time.sleep(20)
+
+
 if __name__ == '__main__':
+    if AUTO_DOWNLOAD_TIME:
+        Thread(target=auto_download, daemon=True).start()
     app.run(debug=False, host='0.0.0.0', port=80)
